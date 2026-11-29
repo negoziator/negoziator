@@ -1,8 +1,10 @@
-- 👋 Hi, I’m @negoziator
-- 👀 I’m mostly interested in **PHP, Laravel, AWS and everything that can run serverless**
-- 🐦 Reach me on Twitter: https://twitter.com/NegoZiatoR
+### Hi, I'm Lars 👋
 
-<!---
-negoziator/negoziator is a ✨ special ✨ repository because its `README.md` (this file) appears on your GitHub profile.
-You can click the Preview link to take a look at your changes.
---->
+Developer from Denmark 🇩🇰 · find me on [X](https://x.com/negoziator)
+
+### 🧰 Daily stack
+
+<p>
+  <img src="https://skillicons.dev/icons?i=php,laravel,vue,ts,aws,docker,linux,githubactions&perline=9" alt="PHP, Laravel, Vue, TypeScript, AWS, Docker, Linux, GitHub Actions">
+  <a href="https://herdr.dev"><img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/herdr.svg" width="48" height="48" alt="Herdr"></a>
+</p>
