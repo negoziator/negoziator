@@ -11,7 +11,4 @@ Developer from Denmark 🇩🇰 · find me on [X](https://x.com/negoziator)
 
 ### 📊 Stats
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/stats-dark.svg">
-  <img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/stats-light.svg" alt="Lars's GitHub stats">
-</picture>
+<img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/stats.svg" alt="GitHub stats for negoziator: contributions, streaks and a contribution heatmap">

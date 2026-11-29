@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Render GitHub stats cards (light + dark SVG) including private contributions.
+"""Render a HomeSec-style GitHub stats card (SVG) including private contributions.
+
+JetBrains Mono subsets in assets/fonts are embedded under the SIL OFL (assets/fonts/OFL.txt).
 
 Private contributions are read from the public contribution calendar
 (restrictedContributionsCount), so the workflow's built-in GITHUB_TOKEN is enough.
 Requires "Include private contributions on my profile" to stay enabled.
 """
+import base64
 import json
 import os
 import sys
@@ -15,6 +18,7 @@ from html import escape
 USER = os.environ.get("STATS_USER", "negoziator")
 TOKEN = os.environ["GITHUB_TOKEN"]
 OUT = os.environ.get("STATS_OUT", "assets")
+FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "fonts")
 
 QUERY = """
 query($login: String!, $after: String) {
@@ -82,34 +86,112 @@ def current_streak(days):
     return streak
 
 
-THEMES = {
-    "light": {"title": "#2f80ed", "text": "#434d58", "muted": "#8b949e", "dot": "#2f80ed"},
-    "dark": {"title": "#58a6ff", "text": "#c9d1d9", "muted": "#8b949e", "dot": "#58a6ff"},
+# HomeSec SOC palette (matches the github-actions-homesec Stylus skin)
+C = {
+    "panel": "#10171c", "head": "#141d23", "line": "#1f2a31", "fg": "#c9d4da",
+    "dim": "#6f808b", "cyan": "#22c3dc", "green": "#00f20c",
 }
+HEAT = ["#16212a", "rgba(34,195,220,.28)", "rgba(34,195,220,.5)", "rgba(34,195,220,.75)", "#22c3dc"]
+W, PAD = 500, 24
+CH = 11 * 0.6 + 1.5  # advance of an 11px JetBrains Mono glyph with 1.5px letter-spacing
 
 
-def render(name, rows, theme):
-    c = THEMES[theme]
-    line_h, top = 26, 62
-    height = top + line_h * len(rows) + 6
+def text_w(t):
+    return len(t) * CH
+
+
+def font_face(weight, fname):
+    with open(os.path.join(FONTS, fname), "rb") as f:
+        data = base64.b64encode(f.read()).decode()
+    return (f"@font-face {{ font-family: 'JBM'; font-weight: {weight}; "
+            f"src: url(data:font/woff2;base64,{data}) format('woff2'); }}")
+
+
+def heat_levels(days):
+    nonzero = sorted(d["contributionCount"] for d in days if d["contributionCount"] > 0)
+    if not nonzero:
+        return lambda n: 0
+    q = [nonzero[int(len(nonzero) * f)] for f in (0.25, 0.5, 0.75)]
+    return lambda n: 0 if n == 0 else 1 + sum(n > t for t in q)
+
+
+def heatmap(weeks, days, y0):
+    level = heat_levels(days)
+    cell, gap = 7, 1.5
+    out = []
+    for wi, week in enumerate(weeks):
+        for d in week["contributionDays"]:
+            row = (date.fromisoformat(d["date"]).weekday() + 1) % 7  # Sunday first, like GitHub
+            x = PAD + wi * (cell + gap)
+            y = y0 + row * (cell + gap)
+            out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell}" height="{cell}" rx="1" '
+                       f'fill="{HEAT[level(d["contributionCount"])]}"/>')
+    return "".join(out), y0 + 7 * (cell + gap)
+
+
+def brackets(w, h, leg=14, inset=0.5):
+    a, b = inset, inset
+    r, t = w - inset, h - inset
+    paths = [f"M{a},{b + leg} V{b} H{a + leg}", f"M{r - leg},{b} H{r} V{b + leg}",
+             f"M{a},{t - leg} V{t} H{a + leg}", f"M{r - leg},{t} H{r} V{t - leg}"]
+    return "".join(f'<path d="{p}" fill="none" stroke="{C["cyan"]}" stroke-width="2"/>' for p in paths)
+
+
+def render(login, rows, weeks, days, updated):
+    head_h = 44
+    row_h, rows_top = 26, head_h + 30
     items = []
-    for i, (label, value) in enumerate(rows):
-        y = top + i * line_h
+    for i, (label, value, sub) in enumerate(rows):
+        y = rows_top + i * row_h
+        lx = PAD + (14 if sub else 0)
+        prefix = (f'<path d="M{PAD + 3},{y - 16} V{y - 4} H{PAD + 10}" fill="none" stroke="{C["dim"]}"/>'
+                  if sub else "")
         items.append(
-            f'<g transform="translate(25,{y})">'
-            f'<circle cx="5" cy="-5" r="4" fill="{c["dot"]}"/>'
-            f'<text x="20" y="0" class="label">{escape(label)}</text>'
-            f'<text x="300" y="0" class="value">{escape(value)}</text></g>'
+            f'{prefix}<text x="{lx}" y="{y}" class="label">{escape(label)}</text>'
+            f'<text x="{W - PAD}" y="{y}" class="value{" accent" if sub else ""}" text-anchor="end">{escape(value)}</text>'
         )
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="420" height="{height}" viewBox="0 0 420 {height}" role="img" aria-label="{escape(name)}'s GitHub stats">
+    sep = rows_top + (len(rows) - 1) * row_h + 18
+    grid, grid_end = heatmap(weeks, days, sep + 18)
+    legend_y = grid_end + 16
+    sw_end = W - PAD - text_w("MORE") - 6
+    sw_start = sw_end - (len(HEAT) - 1) * 10 - 7
+    legend = "".join(
+        f'<rect x="{sw_start + i * 10:.1f}" y="{legend_y - 8}" width="7" height="7" rx="1" fill="{c}"/>'
+        for i, c in enumerate(HEAT))
+    sync = f"SYNC {updated}"
+    H = legend_y + 16
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="GitHub stats for {escape(login)}">
   <style>
-    text {{ font-family: 'Segoe UI', Ubuntu, 'Helvetica Neue', sans-serif; }}
-    .title {{ font-size: 18px; font-weight: 600; fill: {c["title"]}; }}
-    .label {{ font-size: 14px; fill: {c["text"]}; }}
-    .value {{ font-size: 14px; font-weight: 700; fill: {c["text"]}; }}
+    {font_face(400, "jbm-Regular.woff2")}
+    {font_face(700, "jbm-Bold.woff2")}
+    text {{ font-family: 'JBM', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }}
+    .title {{ font-size: 12px; font-weight: 700; letter-spacing: 2px; fill: {C["fg"]}; }}
+    .label {{ font-size: 11px; letter-spacing: 1.5px; fill: {C["dim"]}; }}
+    .value {{ font-size: 14px; font-weight: 700; fill: {C["fg"]}; }}
+    .accent {{ fill: {C["cyan"]}; }}
+    .dim {{ font-size: 11px; fill: {C["dim"]}; letter-spacing: 1.5px; }}
   </style>
-  <text x="25" y="35" class="title">{escape(name)}'s GitHub Stats</text>
+  <defs>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M16 0H0V16" fill="none" stroke="rgba(34,195,220,.035)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="{C["panel"]}" stroke="{C["line"]}"/>
+  <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="url(#grid)"/>
+  <rect x="1" y="1" width="{W - 2}" height="{head_h}" fill="{C["head"]}"/>
+  <line x1="1" y1="{head_h + 1}" x2="{W - 1}" y2="{head_h + 1}" stroke="{C["line"]}"/>
+  <rect x="{PAD}" y="17" width="3" height="13" fill="{C["cyan"]}"/>
+  <text x="{PAD + 12}" y="28" class="title">GITHUB // {escape(login.upper())}</text>
+  <circle cx="{W - PAD - text_w(sync) - 8:.1f}" cy="24" r="3.5" fill="{C["green"]}"/>
+  <text x="{W - PAD}" y="28" class="dim" text-anchor="end">{sync}</text>
   {"".join(items)}
+  <line x1="{PAD}" y1="{sep}" x2="{W - PAD}" y2="{sep}" stroke="{C["line"]}"/>
+  {grid}
+  <text x="{PAD}" y="{legend_y}" class="dim">52W</text>
+  <text x="{sw_start - 6:.1f}" y="{legend_y}" class="dim" text-anchor="end">LESS</text>
+  {legend}
+  <text x="{W - PAD}" y="{legend_y}" class="dim" text-anchor="end">MORE</text>
+  {brackets(W, H)}
 </svg>
 """
 
@@ -118,20 +200,19 @@ def main():
     user, stars = fetch()
     cc = user["contributionsCollection"]
     cal = cc["contributionCalendar"]
-    days = [d for w in cal["weeks"] for d in w["contributionDays"]]
+    weeks = cal["weeks"]
+    days = [d for w in weeks for d in w["contributionDays"]]
     rows = [
-        ("Contributions (last year)", f"{cal['totalContributions']:,}"),
-        ("…of which private", f"{cc['restrictedContributionsCount']:,}"),
-        ("Current streak", f"{current_streak(days)} days"),
-        ("Longest streak (last year)", f"{longest_streak(days)} days"),
-        ("Total stars earned", f"{stars:,}"),
+        ("CONTRIBUTIONS · 1Y", f"{cal['totalContributions']:,}", False),
+        ("PRIVATE", f"{cc['restrictedContributionsCount']:,}", True),
+        ("STREAK · CURRENT", f"{current_streak(days)} d", False),
+        ("STREAK · LONGEST", f"{longest_streak(days)} d", False),
+        ("STARS", f"{stars:,}", False),
     ]
-    name = (user["name"] or USER).split()[0]
     os.makedirs(OUT, exist_ok=True)
-    for theme in THEMES:
-        with open(os.path.join(OUT, f"stats-{theme}.svg"), "w") as f:
-            f.write(render(name, rows, theme))
-    for label, value in rows:
+    with open(os.path.join(OUT, "stats.svg"), "w") as f:
+        f.write(render(USER, rows, weeks, days, date.today().isoformat()))
+    for label, value, _ in rows:
         print(f"{label}: {value}")
 
 
