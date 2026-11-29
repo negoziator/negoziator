@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render HomeSec-style SVGs for the profile README: the stats card (incl. private
-contributions) and the ABOUT/STACK/STATS section headers and the stack strip.
+contributions) and the ABOUT/STACK/STATS section headers, the about card and the stack strip.
 
 JetBrains Mono subsets in assets/fonts are embedded under the SIL OFL (assets/fonts/OFL.txt).
 
@@ -156,17 +156,18 @@ def style(extra=""):
     .title {{ font-size: 12px; font-weight: 700; letter-spacing: 2px; fill: {C["fg"]}; }}
     .label {{ font-size: 11px; letter-spacing: 1.5px; fill: {C["dim"]}; }}
     .big {{ font-size: 28px; font-weight: 700; fill: {C["fg"]}; }}
+    .mid {{ font-size: 22px; font-weight: 700; fill: {C["fg"]}; }}
     .accent {{ fill: {C["cyan"]}; }}
     .dim {{ font-size: 11px; fill: {C["dim"]}; letter-spacing: 1.5px; }}{extra}
   </style>"""
 
 
-def tile(x, y, w, h, label, value, sub, accent=False):
+def tile(x, y, w, h, label, value, sub, accent=False, size="big", extra=""):
     return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{C["head"]}" stroke="{C["line"]}"/>'
             f'<path d="M{x},{y + 8} V{y} H{x + 8}" fill="none" stroke="{C["cyan"]}" stroke-width="2"/>'
             f'<text x="{x + 16}" y="{y + 26}" class="label">{escape(label)}</text>'
-            f'<text x="{x + 16}" y="{y + 62}" class="big{" accent" if accent else ""}">{escape(value)}</text>'
-            f'<text x="{x + 16}" y="{y + 84}" class="dim">{escape(sub)}</text>')
+            f'<text x="{x + 16}" y="{y + 62}" class="{size}{" accent" if accent else ""}">{escape(value)}</text>'
+            f'<text x="{x + 16}" y="{y + 84}" class="dim">{escape(sub)}</text>{extra}')
 
 
 def render(login, tiles, weeks, days):
@@ -206,13 +207,20 @@ def render(login, tiles, weeks, days):
 
 def section_header(title, index, sync=None):
     """A HomeSec panel-header bar used as a README heading (GitHub strips CSS, so it's an image)."""
-    H = 40
+    H = 44
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{escape(title)}">
-  {style(f" .h {{ font-size: 13px; font-weight: 700; letter-spacing: 3px; fill: {C['fg']}; }}")}
+  {style(f" .h {{ font-size: 16px; font-weight: 700; letter-spacing: 4px; fill: {C['cyan']}; }}")}
+  <defs>
+    <linearGradient id="glow" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="{C["cyan"]}" stop-opacity=".16"/>
+      <stop offset=".45" stop-color="{C["cyan"]}" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
   <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="{C["head"]}" stroke="{C["line"]}"/>
-  <rect x="{PAD}" y="13" width="3" height="14" fill="{C["cyan"]}"/>
-  <text x="{PAD + 12}" y="25" class="h">{escape(title)}</text>
-  <text x="{W - PAD}" y="25" class="dim" text-anchor="end">// {index:02d}</text>
+  <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="url(#glow)"/>
+  <rect x="{PAD}" y="12" width="4" height="20" fill="{C["cyan"]}"/>
+  <text x="{PAD + 16}" y="28" class="h">{escape(title)}</text>
+  <text x="{W - PAD}" y="27" class="dim" text-anchor="end">// {index:02d}</text>
   {sync_badge(sync, W - PAD - text_w(f"// {index:02d}") - 20) if sync else ""}
   {brackets(0.5, 0.5, W - 1, H - 1, leg=10)}
 </svg>
@@ -222,8 +230,8 @@ def section_header(title, index, sync=None):
 def sync_badge(updated, right):
     """Green dot + 'SYNC <date>', right-aligned at x=right."""
     label = f"SYNC {updated}"
-    return (f'<circle cx="{right - text_w(label) - 8:.1f}" cy="21" r="3.5" fill="{C["green"]}"/>'
-            f'<text x="{right}" y="25" class="dim" text-anchor="end">{label}</text>')
+    return (f'<circle cx="{right - text_w(label) - 8:.1f}" cy="23" r="3.5" fill="{C["green"]}"/>'
+            f'<text x="{right}" y="27" class="dim" text-anchor="end">{label}</text>')
 
 STACK = [
     ("php", "PHP"), ("laravel", "LARAVEL"), ("vuedotjs", "VUE"), ("typescript", "TS"),
@@ -268,6 +276,45 @@ def stack_strip():
 """
 
 
+ABOUT = [  # (label, value, sub, accent)
+    ("NAME", "Lars", "LARS C. SCHOU", False),
+    ("ROLE", "Developer", "PHP · LARAVEL · VUE", False),
+    ("BASE", "Denmark", "CET · UTC+1", False),
+    ("X", "@negoziator", "FIND ME ON X", True),
+]
+
+
+def danish_flag(x, y, w=22):
+    h = w * 28 / 37
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h:.1f}" fill="#c8102e"/>'
+            f'<rect x="{x + w * 12 / 37:.1f}" y="{y}" width="{w * 4 / 37:.1f}" height="{h:.1f}" fill="#fff"/>'
+            f'<rect x="{x}" y="{y + h * 12 / 28:.1f}" width="{w}" height="{h * 4 / 28:.1f}" fill="#fff"/>')
+
+
+def about_card():
+    gap, th = 12, 100
+    tw = (W - 2 * PAD - gap * (len(ABOUT) - 1)) / len(ABOUT)
+    tiles = []
+    for i, (label, value, sub, accent) in enumerate(ABOUT):
+        x = round(PAD + i * (tw + gap), 1)
+        extra = danish_flag(round(x + 16 + text_w(value, 22, 0) + 10, 1), PAD + 46) if label == "BASE" else ""
+        tiles.append(tile(x, PAD, round(tw, 1), th, label, value, sub, accent, "mid", extra))
+    H = PAD * 2 + th
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="Lars, developer from Denmark, @negoziator on X">
+  {style()}
+  <defs>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M16 0H0V16" fill="none" stroke="rgba(34,195,220,.035)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="{C["panel"]}" stroke="{C["line"]}"/>
+  <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="url(#grid)"/>
+  {"".join(tiles)}
+  {brackets(0.5, 0.5, W - 1, H - 1)}
+</svg>
+"""
+
+
 def main():
     user, stars = fetch()
     cc = user["contributionsCollection"]
@@ -290,6 +337,8 @@ def main():
             f.write(section_header(title, i, date.today().isoformat() if title == "STATS" else None))
     with open(os.path.join(OUT, "stack.svg"), "w") as f:
         f.write(stack_strip())
+    with open(os.path.join(OUT, "about.svg"), "w") as f:
+        f.write(about_card())
     for t in tiles:
         print(f"{t[0]}: {t[1]} ({t[2]})")
 

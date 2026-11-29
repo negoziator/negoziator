@@ -6,6 +6,7 @@
     .title { font-size: 12px; font-weight: 700; letter-spacing: 2px; fill: #c9d4da; }
     .label { font-size: 11px; letter-spacing: 1.5px; fill: #6f808b; }
     .big { font-size: 28px; font-weight: 700; fill: #c9d4da; }
+    .mid { font-size: 22px; font-weight: 700; fill: #c9d4da; }
     .accent { fill: #22c3dc; }
     .dim { font-size: 11px; fill: #6f808b; letter-spacing: 1.5px; }
   </style>
