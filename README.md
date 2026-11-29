@@ -9,4 +9,6 @@
   <a href="https://herdr.dev"><img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/herdr.svg" width="48" height="48" alt="Herdr"></a>
 </p>
 
+<img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/header-stats.svg" width="100%" alt="STATS">
+
 <img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/stats.svg" width="100%" alt="GitHub stats for negoziator: contributions, private share, streak, stars and a 52-week contribution heatmap">

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render HomeSec-style SVGs for the profile README: the stats card (incl. private
-contributions) and the ABOUT/STACK section headers.
+contributions) and the ABOUT/STACK/STATS section headers.
 
 JetBrains Mono subsets in assets/fonts are embedded under the SIL OFL (assets/fonts/OFL.txt).
 
@@ -241,7 +241,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "stats.svg"), "w") as f:
         f.write(render(USER, tiles, weeks, days, date.today().isoformat()))
-    for i, title in enumerate(["ABOUT", "STACK"], 1):
+    for i, title in enumerate(["ABOUT", "STACK", "STATS"], 1):
         with open(os.path.join(OUT, f"header-{title.lower()}.svg"), "w") as f:
             f.write(section_header(title, i))
     for t in tiles:
