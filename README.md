@@ -4,10 +4,7 @@
 
 <img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/header-stack.svg" width="100%" alt="STACK">
 
-<p>
-  <img src="https://skillicons.dev/icons?i=php,laravel,vue,ts,aws,docker,linux,githubactions&perline=9" alt="PHP, Laravel, Vue, TypeScript, AWS, Docker, Linux, GitHub Actions">
-  <a href="https://herdr.dev"><img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/herdr.svg" width="48" height="48" alt="Herdr"></a>
-</p>
+<img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/stack.svg" width="100%" alt="Stack: PHP, Laravel, Vue, TypeScript, AWS, Docker, Linux, GitHub Actions, Herdr">
 
 <img src="https://raw.githubusercontent.com/negoziator/negoziator/main/assets/header-stats.svg" width="100%" alt="STATS">
 

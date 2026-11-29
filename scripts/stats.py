@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render HomeSec-style SVGs for the profile README: the stats card (incl. private
-contributions) and the ABOUT/STACK/STATS section headers.
+contributions) and the ABOUT/STACK/STATS section headers and the stack strip.
 
 JetBrains Mono subsets in assets/fonts are embedded under the SIL OFL (assets/fonts/OFL.txt).
 
@@ -10,6 +10,7 @@ Requires "Include private contributions on my profile" to stay enabled.
 """
 import base64
 import json
+import re
 import os
 import sys
 import urllib.request
@@ -19,7 +20,8 @@ from html import escape
 USER = os.environ.get("STATS_USER", "negoziator")
 TOKEN = os.environ["GITHUB_TOKEN"]
 OUT = os.environ.get("STATS_OUT", "assets")
-FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "fonts")
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+FONTS = os.path.join(ASSETS, "fonts")
 
 QUERY = """
 query($login: String!, $after: String) {
@@ -223,6 +225,48 @@ def sync_badge(updated, right):
     return (f'<circle cx="{right - text_w(label) - 8:.1f}" cy="21" r="3.5" fill="{C["green"]}"/>'
             f'<text x="{right}" y="25" class="dim" text-anchor="end">{label}</text>')
 
+STACK = [
+    ("php", "PHP"), ("laravel", "LARAVEL"), ("vuedotjs", "VUE"), ("typescript", "TS"),
+    ("amazonwebservices", "AWS"), ("docker", "DOCKER"), ("linux", "LINUX"),
+    ("githubactions", "ACTIONS"), ("herdr", "HERDR"),
+]
+
+
+def icon(slug, x, y, size, fill):
+    """Monochrome logo as a nested <svg>. Simple Icons are 24x24 single paths; Herdr is its own 512 logo."""
+    if slug == "herdr":
+        src = open(os.path.join(ASSETS, "herdr.svg")).read()
+        inner = re.search(r'<g fill="[^"]*"[^>]*>.*?</g>', src, re.S).group(0)  # the logo paths group
+        inner = re.sub(r'fill="#[0-9a-fA-F]+"', f'fill="{fill}"', inner, count=1)
+        pad = 40  # trim the logo's built-in margin so it matches the other icons' optical size
+        return (f'<svg x="{x}" y="{y}" width="{size}" height="{size}" '
+                f'viewBox="{pad} {pad} {512 - 2 * pad} {512 - 2 * pad}">{inner}</svg>')
+    src = open(os.path.join(ASSETS, "icons", f"{slug}.svg")).read()
+    d = re.search(r'<path d="([^"]+)"', src).group(1)
+    return f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="0 0 24 24"><path d="{d}" fill="{fill}"/></svg>'
+
+
+def stack_strip():
+    gap, th, isz = 12, 96, 34
+    tw = (W - gap * (len(STACK) - 1)) / len(STACK)
+    tiles = []
+    for i, (slug, label) in enumerate(STACK):
+        x = round(i * (tw + gap), 1) + 0.5
+        cx = x + tw / 2
+        tiles.append(
+            f'<rect x="{x}" y="0.5" width="{tw - 1:.1f}" height="{th - 1}" fill="{C["head"]}" stroke="{C["line"]}"/>'
+            f'<path d="M{x},{8.5} V0.5 H{x + 8}" fill="none" stroke="{C["cyan"]}" stroke-width="2"/>'
+            f'<path d="M{x + tw - 9:.1f},{th - 0.5} H{x + tw - 1:.1f} V{th - 8.5}" fill="none" stroke="{C["cyan"]}" stroke-width="2"/>'
+            + icon(slug, round(cx - isz / 2, 1), 18, isz, C["cyan"])
+            + f'<text x="{cx:.1f}" y="{th - 16}" class="dim" text-anchor="middle">{label}</text>'
+        )
+    names = ", ".join(label.title() for _, label in STACK)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{th}" viewBox="0 0 {W} {th}" role="img" aria-label="Stack: {escape(names)}">
+  {style()}
+  {"".join(tiles)}
+</svg>
+"""
+
 
 def main():
     user, stars = fetch()
@@ -244,6 +288,8 @@ def main():
     for i, title in enumerate(["ABOUT", "STACK", "STATS"], 1):
         with open(os.path.join(OUT, f"header-{title.lower()}.svg"), "w") as f:
             f.write(section_header(title, i, date.today().isoformat() if title == "STATS" else None))
+    with open(os.path.join(OUT, "stack.svg"), "w") as f:
+        f.write(stack_strip())
     for t in tiles:
         print(f"{t[0]}: {t[1]} ({t[2]})")
 
