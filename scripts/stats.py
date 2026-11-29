@@ -92,7 +92,7 @@ def current_streak(days):
 # HomeSec SOC palette (matches the github-actions-homesec Stylus skin)
 C = {
     "panel": "#10171c", "head": "#141d23", "line": "#1f2a31", "fg": "#c9d4da",
-    "dim": "#6f808b", "cyan": "#22c3dc", "green": "#00f20c",
+    "dim": "#6f808b", "cyan": "#22c3dc", "green": "#00f20c", "amber": "#ffb020",
 }
 HEAT = ["#16212a", "rgba(34,195,220,.28)", "rgba(34,195,220,.5)", "rgba(34,195,220,.75)", "#22c3dc"]
 W, PAD = 848, 24  # README content width on github.com; the img is scaled to 100% anyway
@@ -141,11 +141,12 @@ def heatmap(weeks, days, y0):
     return "".join(out), y0 + labels_h + 6 * step + cell
 
 
-def brackets(x, y, w, h, leg=14, width=2):
+def brackets(x, y, w, h, leg=14, width=2, color=None):
     r, b = x + w, y + h
     paths = [f"M{x},{y + leg} V{y} H{x + leg}", f"M{r - leg},{y} H{r} V{y + leg}",
              f"M{x},{b - leg} V{b} H{x + leg}", f"M{r - leg},{b} H{r} V{b - leg}"]
-    return "".join(f'<path d="{p}" fill="none" stroke="{C["cyan"]}" stroke-width="{width}"/>' for p in paths)
+    color = color or C["cyan"]
+    return "".join(f'<path d="{p}" fill="none" stroke="{color}" stroke-width="{width}"/>' for p in paths)
 
 
 def style(extra=""):
@@ -209,20 +210,20 @@ def section_header(title, index, sync=None):
     """A HomeSec panel-header bar used as a README heading (GitHub strips CSS, so it's an image)."""
     H = 44
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{escape(title)}">
-  {style(f" .h {{ font-size: 16px; font-weight: 700; letter-spacing: 4px; fill: {C['cyan']}; }}")}
+  {style(f" .h {{ font-size: 16px; font-weight: 700; letter-spacing: 4px; fill: {C['amber']}; }}")}
   <defs>
     <linearGradient id="glow" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="{C["cyan"]}" stop-opacity=".16"/>
-      <stop offset=".45" stop-color="{C["cyan"]}" stop-opacity="0"/>
+      <stop offset="0" stop-color="{C["amber"]}" stop-opacity=".14"/>
+      <stop offset=".45" stop-color="{C["amber"]}" stop-opacity="0"/>
     </linearGradient>
   </defs>
   <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="{C["head"]}" stroke="{C["line"]}"/>
   <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="url(#glow)"/>
-  <rect x="{PAD}" y="12" width="4" height="20" fill="{C["cyan"]}"/>
+  <rect x="{PAD}" y="12" width="4" height="20" fill="{C["amber"]}"/>
   <text x="{PAD + 16}" y="28" class="h">{escape(title)}</text>
   <text x="{W - PAD}" y="27" class="dim" text-anchor="end">// {index:02d}</text>
   {sync_badge(sync, W - PAD - text_w(f"// {index:02d}") - 20) if sync else ""}
-  {brackets(0.5, 0.5, W - 1, H - 1, leg=10)}
+  {brackets(0.5, 0.5, W - 1, H - 1, leg=10, color=C["amber"])}
 </svg>
 """
 
