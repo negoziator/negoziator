@@ -167,11 +167,10 @@ def tile(x, y, w, h, label, value, sub, accent=False):
             f'<text x="{x + 16}" y="{y + 84}" class="dim">{escape(sub)}</text>')
 
 
-def render(login, tiles, weeks, days, updated):
-    head_h = 44
+def render(login, tiles, weeks, days):
     gap, th = 12, 100
     tw = (W - 2 * PAD - gap * (len(tiles) - 1)) / len(tiles)
-    ty = head_h + 24
+    ty = PAD
     tiles_svg = "".join(tile(round(PAD + i * (tw + gap), 1), ty, round(tw, 1), th, *t) for i, t in enumerate(tiles))
     sep = ty + th + 24
     grid, grid_end = heatmap(weeks, days, sep + 18)
@@ -181,7 +180,6 @@ def render(login, tiles, weeks, days, updated):
     legend = "".join(
         f'<rect x="{sw_start + i * 14:.1f}" y="{legend_y - 9}" width="10" height="10" rx="2" fill="{c}"/>'
         for i, c in enumerate(HEAT))
-    sync = f"SYNC {updated}"
     H = legend_y + 20
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="GitHub stats for {escape(login)}">
   {style()}
@@ -192,12 +190,6 @@ def render(login, tiles, weeks, days, updated):
   </defs>
   <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="{C["panel"]}" stroke="{C["line"]}"/>
   <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" fill="url(#grid)"/>
-  <rect x="1" y="1" width="{W - 2}" height="{head_h}" fill="{C["head"]}"/>
-  <line x1="1" y1="{head_h + 1}" x2="{W - 1}" y2="{head_h + 1}" stroke="{C["line"]}"/>
-  <rect x="{PAD}" y="17" width="3" height="13" fill="{C["cyan"]}"/>
-  <text x="{PAD + 12}" y="28" class="title">GITHUB // {escape(login.upper())}</text>
-  <circle cx="{W - PAD - text_w(sync) - 8:.1f}" cy="24" r="3.5" fill="{C["green"]}"/>
-  <text x="{W - PAD}" y="28" class="dim" text-anchor="end">{sync}</text>
   {tiles_svg}
   <line x1="{PAD}" y1="{sep}" x2="{W - PAD}" y2="{sep}" stroke="{C["line"]}"/>
   {grid}
@@ -210,7 +202,7 @@ def render(login, tiles, weeks, days, updated):
 """
 
 
-def section_header(title, index):
+def section_header(title, index, sync=None):
     """A HomeSec panel-header bar used as a README heading (GitHub strips CSS, so it's an image)."""
     H = 40
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{escape(title)}">
@@ -219,9 +211,17 @@ def section_header(title, index):
   <rect x="{PAD}" y="13" width="3" height="14" fill="{C["cyan"]}"/>
   <text x="{PAD + 12}" y="25" class="h">{escape(title)}</text>
   <text x="{W - PAD}" y="25" class="dim" text-anchor="end">// {index:02d}</text>
+  {sync_badge(sync, W - PAD - text_w(f"// {index:02d}") - 20) if sync else ""}
   {brackets(0.5, 0.5, W - 1, H - 1, leg=10)}
 </svg>
 """
+
+
+def sync_badge(updated, right):
+    """Green dot + 'SYNC <date>', right-aligned at x=right."""
+    label = f"SYNC {updated}"
+    return (f'<circle cx="{right - text_w(label) - 8:.1f}" cy="21" r="3.5" fill="{C["green"]}"/>'
+            f'<text x="{right}" y="25" class="dim" text-anchor="end">{label}</text>')
 
 
 def main():
@@ -240,10 +240,10 @@ def main():
     ]
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "stats.svg"), "w") as f:
-        f.write(render(USER, tiles, weeks, days, date.today().isoformat()))
+        f.write(render(USER, tiles, weeks, days))
     for i, title in enumerate(["ABOUT", "STACK", "STATS"], 1):
         with open(os.path.join(OUT, f"header-{title.lower()}.svg"), "w") as f:
-            f.write(section_header(title, i))
+            f.write(section_header(title, i, date.today().isoformat() if title == "STATS" else None))
     for t in tiles:
         print(f"{t[0]}: {t[1]} ({t[2]})")
 
